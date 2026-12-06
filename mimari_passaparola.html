@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mimari Passaparola - İnteraktif Bilgi Yarışması</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        blueprint: {
+                            950: '#071324',
+                            900: '#0B1D36',
+                            800: '#122B4D',
+                            700: '#1D3E6B',
+                            accent: '#38BDF8',
+                            gold: '#F59E0B',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Teknik çizim (Blueprint) ızgara arka planı */
+        .blueprint-bg {
+            background-color: #071324;
+            background-image: 
+                linear-gradient(rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+                linear-gradient(rgba(56, 189, 248, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(56, 189, 248, 0.03) 1px, transparent 1px);
+            background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+            background-position: -1px -1px, -1px -1px, -1px -1px, -1px -1px;
+        }
+
+        /* Çark üzerindeki harf düğümleri için geçiş ve parlama efektleri */
+        .letter-node {
+            transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            user-select: none;
+        }
+
+        .letter-active {
+            transform: translate(-50%, -50%) scale(1.32) !important;
+            z-index: 30;
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.85), 0 0 0 3px #ffffff;
+        }
+
+        /* Özel kaydırma çubuğu */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(11, 29, 54, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.3);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(56, 189, 248, 0.6);
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.7; }
+            70% { transform: scale(1.15); opacity: 0; }
+            100% { transform: scale(1.15); opacity: 0; }
+        }
+        .animate-ring {
+            animation: pulse-ring 2s infinite;
+        }
+    </style>
+</head>
+<body class="blueprint-bg text-slate-100 min-h-screen flex flex-col antialiased selection:bg-sky-500 selection:text-white">
+
+    <!-- Üst Bilgi Çubuğu (Header) -->
+    <header class="w-full border-b border-sky-500/20 bg-blueprint-900/80 backdrop-blur-md sticky top-0 z-40">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <!-- Mimari Pergel / Cetvel İkonu -->
+                <div class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/40 flex items-center justify-center text-sky-400 shadow-inner">
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L4.5 20.5"/>
+                        <path d="M12 2l7.5 18.5"/>
+                        <path d="M7 14h10"/>
+                        <circle cx="12" cy="5" r="1.5"/>
+                        <path d="M12 2v1.5"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-extrabold tracking-tight text-lg sm:text-xl text-white">MİMARİ PASSAPAROLA</h1>
+                        <span class="hidden sm:inline-block text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">A–Z 28 HARF</span>
+                    </div>
+                    <p class="text-xs text-sky-300/70 font-mono">Ölçek: 1/1 • Teknik Terimler Bilgi Yarışması</p>
+                </div>
+            </div>
+
+            <!-- Canlı Skor ve Süre Göstergesi (Sadece oyun sırasında görünür) -->
+            <div id="header-stats" class="hidden flex items-center gap-2 sm:gap-4">
+                <div class="flex items-center gap-1.5 bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 rounded-lg">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span class="text-xs text-emerald-300 font-medium hidden sm:inline">Doğru:</span>
+                    <span id="stat-correct" class="font-mono font-bold text-emerald-400 text-sm">0</span>
+                </div>
+                <div class="flex items-center gap-1.5 bg-rose-500/15 border border-rose-500/30 px-2.5 py-1 rounded-lg">
+                    <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+                    <span class="text-xs text-rose-300 font-medium hidden sm:inline">Yanlış:</span>
+                    <span id="stat-wrong" class="font-mono font-bold text-rose-400 text-sm">0</span>
+                </div>
+                <div class="flex items-center gap-1.5 bg-sky-500/15 border border-sky-500/30 px-3 py-1 rounded-lg">
+                    <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="9" stroke-width="2"></circle>
+                        <path stroke-linecap="round" stroke-width="2" d="M12 7v5l3 2"></path>
+                    </svg>
+                    <span id="stat-timer" class="font-mono font-bold text-white text-sm">240</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Ana İçerik Alanı -->
+    <main class="flex-1 flex items-center justify-center p-4 sm:p-6">
+        
+        <!-- 1. BAŞLANGIÇ EKRANI -->
+        <section id="start-screen" class="w-full max-w-2xl bg-blueprint-900/90 border border-sky-500/30 rounded-3xl p-6 sm:p-10 shadow-2xl backdrop-blur-md relative overflow-hidden">
+            <!-- Dekoratif Teknik Köşe İşaretleri -->
+            <div class="absolute top-3 left-3 w-4 h-4 border-t-2 border-l-2 border-sky-400/50 rounded-tl"></div>
+            <div class="absolute top-3 right-3 w-4 h-4 border-t-2 border-r-2 border-sky-400/50 rounded-tr"></div>
+            <div class="absolute bottom-3 left-3 w-4 h-4 border-b-2 border-l-2 border-sky-400/50 rounded-bl"></div>
+            <div class="absolute bottom-3 right-3 w-4 h-4 border-b-2 border-r-2 border-sky-400/50 rounded-br"></div>
+
+            <div class="text-center space-y-3 mb-8">
+                <span class="inline-block font-mono text-xs uppercase tracking-widest px-3 py-1 rounded-full bg-sky-500/10 text-sky-300 border border-sky-400/30">
+                    Mimarlık &amp; Yapı Kültürü
+                </span>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+                    A'dan Z'ye Mimari Terimler
+                </h2>
+                <p class="text-slate-300 text-sm sm:text-base max-w-lg mx-auto leading-relaxed">
+                    Türk alfabesindeki <strong class="text-sky-400">28 harf</strong> için hazırlanmış mimari tanımları bilmeye çalış. Emin olmadığın soruları <strong class="text-amber-400">Pas Geç</strong>, tur sonunda kalan harflere geri dön!
+                </p>
+            </div>
+
+            <!-- Kurallar Özeti -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
+                <div class="bg-blueprint-950/70 border border-sky-500/20 rounded-2xl p-4">
+                    <div class="text-sky-400 font-mono font-bold text-sm mb-1">01. HARF KURALI</div>
+                    <p class="text-xs text-slate-300 leading-relaxed">Her cevabın ilk harfi, çarkta aktif olan harf ile birebir aynıdır.</p>
+                </div>
+                <div class="bg-blueprint-950/70 border border-sky-500/20 rounded-2xl p-4">
+                    <div class="text-amber-400 font-mono font-bold text-sm mb-1">02. PAS HAKKI</div>
+                    <p class="text-xs text-slate-300 leading-relaxed">Pas geçtiğin sorular sarı renkle işaretlenir ve tur bitiminde tekrar sorulur.</p>
+                </div>
+                <div class="bg-blueprint-950/70 border border-sky-500/20 rounded-2xl p-4">
+                    <div class="text-emerald-400 font-mono font-bold text-sm mb-1">03. TÜRKÇE UYUM</div>
+                    <p class="text-xs text-slate-300 leading-relaxed">Büyük/küçük harf fark etmez (İ/i, I/ı duyarlıdır) ve eş anlamlılar kabul edilir.</p>
+                </div>
+            </div>
+
+            <!-- Süre Seçimi -->
+            <div class="mb-8">
+                <label class="block text-xs font-mono uppercase tracking-wider text-sky-300/80 mb-3 text-center">
+                    Yarışma Süresini Seçin
+                </label>
+                <div class="grid grid-cols-3 gap-3" id="duration-selector">
+                    <button type="button" data-time="180" class="duration-btn py-3 px-4 rounded-xl border border-sky-500/30 bg-blueprint-950/60 text-slate-300 hover:border-sky-400 transition font-semibold text-sm flex flex-col items-center gap-1">
+                        <span class="font-mono text-base font-bold text-white">180 sn</span>
+                        <span class="text-[11px] text-slate-400">Hızlı Tur</span>
+                    </button>
+                    <button type="button" data-time="240" class="duration-btn active-duration py-3 px-4 rounded-xl border-2 border-sky-400 bg-sky-500/20 text-white transition font-semibold text-sm flex flex-col items-center gap-1 shadow-lg shadow-sky-500/10">
+                        <span class="font-mono text-base font-bold text-sky-300">240 sn</span>
+                        <span class="text-[11px] text-sky-200">Klasik (4 Dk)</span>
+                    </button>
+                    <button type="button" data-time="0" class="duration-btn py-3 px-4 rounded-xl border border-sky-500/30 bg-blueprint-950/60 text-slate-300 hover:border-sky-400 transition font-semibold text-sm flex flex-col items-center gap-1">
+                        <span class="font-mono text-base font-bold text-white">Süresiz</span>
+                        <span class="text-[11px] text-slate-400">Rahat Mod</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Başlat ve Link Paylaş Butonları -->
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="start-game-btn" type="button" class="flex-1 py-4 px-6 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold text-base shadow-lg shadow-sky-500/25 transition transform active:scale-[0.99] flex items-center justify-center gap-2">
+                    <span>Oyuna Başla</span>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+                    </svg>
+                </button>
+                <button id="share-link-btn" type="button" class="py-4 px-5 rounded-2xl bg-blueprint-800 hover:bg-blueprint-700 border border-sky-400/30 text-sky-200 font-semibold text-sm transition flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path>
+                    </svg>
+                    <span>Arkadaşına Gönder</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. OYUN EKRANI -->
+        <section id="game-screen" class="hidden w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            
+            <!-- Sol / Üst Alan: Dairesel Harf Çarkı -->
+            <div class="lg:col-span-6 flex flex-col items-center justify-center">
+                <div id="wheel-wrapper" class="relative w-[310px] h-[310px] sm:w-[410px] sm:h-[410px] md:w-[450px] md:h-[450px] flex items-center justify-center">
+                    <!-- Teknik Çizim Dış ve İç Çemberler -->
+                    <div class="absolute inset-4 rounded-full border border-dashed border-sky-400/25 pointer-events-none"></div>
+                    <div class="absolute inset-12 rounded-full border border-sky-500/15 pointer-events-none"></div>
+                    
+                    <!-- Harf Düğümleri JavaScript ile buraya yerleştirilecek -->
+                    <div id="wheel-container" class="relative w-full h-full"></div>
+
+                    <!-- Çark Merkezi: Aktif Harf Rozeti -->
+                    <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                        <div class="relative flex items-center justify-center">
+                            <div class="absolute w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-sky-500/20 animate-ring"></div>
+                            <div id="center-letter-badge" class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-sky-400 to-blue-700 border-4 border-white/90 shadow-2xl flex items-center justify-center text-4xl sm:text-5xl font-extrabold text-white">
+                                A
+                            </div>
+                        </div>
+                        <span id="round-indicator" class="mt-3 text-[11px] font-mono uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-blueprint-900/90 border border-sky-500/30 text-sky-300">
+                            1. Tur • Kalan: 28
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sağ / Alt Alan: Soru Kartı ve Kontrol Paneli -->
+            <div class="lg:col-span-6 w-full">
+                <div class="bg-blueprint-900/90 border border-sky-500/30 rounded-3xl p-6 sm:p-8 shadow-2xl backdrop-blur-md">
+                    
+                    <!-- Üst Etiketler -->
+                    <div class="flex items-center justify-between gap-2 mb-4">
+                        <span id="question-letter-tag" class="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-sky-500/15 border border-sky-400/30 text-sky-300 font-mono text-xs font-bold">
+                            "A" HARFİ İLE BAŞLAR
+                        </span>
+                        <span id="question-progress" class="text-xs font-mono text-slate-400">
+                            Soru 1 / 28
+                        </span>
+                    </div>
+
+                    <!-- Soru Metni -->
+                    <div class="min-h-[110px] sm:min-h-[130px] flex items-center mb-6">
+                        <p id="question-text" class="text-lg sm:text-xl font-medium text-white leading-relaxed">
+                            Soru yükleniyor...
+                        </p>
+                    </div>
+
+                    <!-- Anlık Geri Bildirim Mesajı (Doğru / Yanlış / Pas) -->
+                    <div id="feedback-banner" class="hidden mb-4 px-4 py-3 rounded-xl border text-sm font-medium flex items-center justify-between">
+                        <span id="feedback-text"></span>
+                        <span id="feedback-answer" class="font-mono font-bold underline"></span>
+                    </div>
+
+                    <!-- Cevap Giriş Formu -->
+                    <form id="answer-form" class="space-y-4" autocomplete="off">
+                        <div class="relative">
+                            <input 
+                                id="answer-input" 
+                                type="text" 
+                                placeholder="Cevabınızı buraya yazın..." 
+                                class="w-full px-5 py-4 rounded-2xl bg-blueprint-950/90 border-2 border-sky-500/30 focus:border-sky-400 focus:outline-none text-white placeholder-slate-500 text-base sm:text-lg font-medium transition"
+                                autocomplete="off"
+                                spellcheck="false"
+                            />
+                            <span class="hidden sm:inline-block absolute right-4 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-500 border border-slate-700 px-2 py-0.5 rounded">
+                                ENTER ↵
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <button type="submit" id="submit-btn" class="py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm sm:text-base shadow-lg shadow-emerald-600/20 transition active:scale-[0.98] flex items-center justify-center gap-2">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7"></path>
+                                </svg>
+                                <span>Cevapla</span>
+                            </button>
+
+                            <button type="button" id="pass-btn" class="py-3.5 px-5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 font-bold text-sm sm:text-base transition active:scale-[0.98] flex items-center justify-center gap-2">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path>
+                                </svg>
+                                <span>Pas Geç</span>
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Alt Durum Göstergesi ve Erken Bitirme -->
+                    <div class="mt-6 pt-4 border-t border-sky-500/15 flex items-center justify-between text-xs text-slate-400">
+                        <div class="flex items-center gap-3">
+                            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></i> Doğru</span>
+                            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></i> Yanlış</span>
+                            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></i> Pas</span>
+                        </div>
+                        <button type="button" id="finish-early-btn" class="text-slate-400 hover:text-rose-300 underline transition">
+                            Yarışmayı Bitir
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. OYUN SONU EKRANI -->
+        <section id="end-screen" class="hidden w-full max-w-4xl bg-blueprint-900/95 border border-sky-500/30 rounded-3xl p-6 sm:p-10 shadow-2xl backdrop-blur-md">
+            <div class="text-center mb-8">
+                <span id="end-badge" class="inline-block font-mono text-xs uppercase tracking-widest px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30 mb-3">
+                    YARIŞMA TAMAMLANDI
+                </span>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white mb-2">Mimari Karne</h2>
+                <p id="end-subtitle" class="text-slate-300 text-sm sm:text-base">
+                    Performans özetin ve tüm harflerin cevap anahtarı aşağıda yer alıyor.
+                </p>
+            </div>
+
+            <!-- Skor Kartları -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-8">
+                <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-4 text-center">
+                    <div id="final-correct" class="text-3xl font-extrabold font-mono text-emerald-400">0</div>
+                    <div class="text-xs text-emerald-200/80 font-medium mt-1">Doğru Cevap</div>
+                </div>
+                <div class="bg-rose-500/10 border border-rose-500/30 rounded-2xl p-4 text-center">
+                    <div id="final-wrong" class="text-3xl font-extrabold font-mono text-rose-400">0</div>
+                    <div class="text-xs text-rose-200/80 font-medium mt-1">Yanlış Cevap</div>
+                </div>
+                <div class="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 text-center">
+                    <div id="final-unanswered" class="text-3xl font-extrabold font-mono text-amber-400">0</div>
+                    <div class="text-xs text-amber-200/80 font-medium mt-1">Boş / Pas</div>
+                </div>
+                <div class="bg-sky-500/10 border border-sky-500/30 rounded-2xl p-4 text-center">
+                    <div id="final-time" class="text-3xl font-extrabold font-mono text-sky-300">-</div>
+                    <div class="text-xs text-sky-200/80 font-medium mt-1">Kalan Süre</div>
+                </div>
+            </div>
+
+            <!-- Eylem Butonları -->
+            <div class="flex flex-col sm:flex-row gap-3 mb-8">
+                <button id="copy-result-btn" type="button" class="flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-bold text-sm sm:text-base shadow-lg shadow-amber-500/20 transition flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+                    </svg>
+                    <span>Sonucu ve Linki Kopyala (WhatsApp)</span>
+                </button>
+                <button id="restart-btn" type="button" class="py-3.5 px-6 rounded-2xl bg-blueprint-800 hover:bg-blueprint-700 border border-sky-400/30 text-white font-bold text-sm sm:text-base transition flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                    </svg>
+                    <span>Tekrar Oyna</span>
+                </button>
+            </div>
+
+            <!-- Soru ve Cevap Karşılaştırma Listesi -->
+            <div>
+                <h3 class="text-sm font-mono uppercase tracking-wider text-sky-300 mb-3">
+                    Tüm Sorular ve Cevap Analizi (28 Harf)
+                </h3>
+                <div id="results-list" class="max-h-[360px] overflow-y-auto space-y-2.5 pr-1">
+                    <!-- Sonuç satırları JS ile doldurulacak -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Bildirim Toast Kutusu (alert() yerine) -->
+    <div id="toast-box" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform translate-y-3">
+        <div class="bg-slate-900/95 border border-sky-400/50 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-sm font-medium backdrop-blur-md">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <span id="toast-message">Kopyalandı!</span>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * MİMARİ PASSAPAROLA VERİ SETİ (28 Türk Alfabesi Harfi)
+         * Her maddenin harfi ile ana cevabının ve alternatiflerinin ilk harfi birebir eşleşir.
+         */
+        const QUESTIONS_DATA = [
+            {
+                letter: "A",
+                question: "Antik Yunan ve Roma tiyatrolarında ya da modern konferans salonlarında basamaklı oturma düzenine sahip yarım daire veya yelpaze biçimli mekân.",
+                answers: ["Amfi", "Atriyum", "Apsis"]
+            },
+            {
+                letter: "B",
+                question: "Çimento, agrega ve suyun belirli oranlarda karıştırılmasıyla elde edilen, çağdaş mimarlığın en temel taşıyıcı yapı malzemesi.",
+                answers: ["Beton", "Betonarme"]
+            },
+            {
+                letter: "C",
+                question: "Geleneksel Türk evlerinde üst katların sokağa veya avluya doğru çıkma yapan, kafesli veya pencereli bölümü.",
+                answers: ["Cumba"]
+            },
+            {
+                letter: "Ç",
+                question: "Yapıyı yağmur, kar, rüzgâr ve güneş gibi dış hava koşullarından koruyan en üst örtü sistemi.",
+                answers: ["Çatı"]
+            },
+            {
+                letter: "D",
+                question: "Yapı temelindeki veya zemindeki fazla yeraltı ve yağmur suyunu uzaklaştırmak için kurulan boru ve kanal sistemi.",
+                answers: ["Drenaj"]
+            },
+            {
+                letter: "E",
+                question: "Tasarım sürecinin başında fikirleri, kütle ilişkilerini ve mekânsal kurguyu hızla kâğıda aktarmak için yapılan serbest el çizimi.",
+                answers: ["Eskiz"]
+            },
+            {
+                letter: "F",
+                question: "Tiyatro, sinema, konser salonu veya sergi merkezi gibi kamusal yapılarda giriş ile ana salon arasında yer alan geniş bekleme ve dinlenme holü.",
+                answers: ["Fuaye", "Friz"]
+            },
+            {
+                letter: "G",
+                question: "Yapı içinde birden fazla katı görsel ve mekânsal olarak birbirine bağlayan, genellikle üstten ışık alan geniş iç boşluk.",
+                answers: ["Galeri", "Galeri boşluğu"]
+            },
+            {
+                letter: "H",
+                question: "Bahçe duvarlarının veya teras parapetlerinin üst yüzeyini yağmur suyundan korumak için yerleştirilen eğimli ya da damlalıklı kaplama elemanı.",
+                answers: ["Harpuşta"]
+            },
+            {
+                letter: "I",
+                question: "Yapıların çatı veya döşemelerinden iç mekâna doğal gün ışığı girmesini sağlamak amacıyla açılan aydınlatma açıklığı.",
+                answers: ["Işıklık", "Işık"]
+            },
+            {
+                letter: "İ",
+                question: "Bina cephelerinde sıva, boya, mantolama veya onarım çalışmalarını güvenli biçimde yapabilmek için kurulan geçici metal veya ahşap sistem.",
+                answers: ["İskele"]
+            },
+            {
+                letter: "J",
+                question: "Pencere ve cephelerde güneş ışığını kontrol etmek ve mahremiyet sağlamak için kullanılan ayarlanabilir yatay şeritlerden oluşan gölgeleme elemanı.",
+                answers: ["Jaluzi"]
+            },
+            {
+                letter: "K",
+                question: "Döşemelerden gelen yükleri alarak kolonlara ve taşıyıcı duvarlara aktaran yatay taşıyıcı yapı elemanı.",
+                answers: ["Kiriş", "Kolon", "Kubbe"]
+            },
+            {
+                letter: "L",
+                question: "Kapı ve pencere gibi duvar boşluklarının üzerine yerleştirilen ve üstteki duvar yükünü yanlara aktaran yatay taşıyıcı eleman.",
+                answers: ["Lento", "Lejand"]
+            },
+            {
+                letter: "M",
+                question: "Bir yapının veya kentsel tasarım projesinin ölçekli olarak küçültülmüş üç boyutlu fiziksel modeli.",
+                answers: ["Maket", "Merdiven"]
+            },
+            {
+                letter: "N",
+                question: "Kalın duvarların içinde dekoratif amaçla veya eşya koymak için bırakılan oyuk, girinti.",
+                answers: ["Niş", "Nef"]
+            },
+            {
+                letter: "O",
+                question: "Çatılardan süzülen yağmur sularını toplayıp iniş borularına yönlendiren yatay su kanalı.",
+                answers: ["Oluk", "Oditoryum"]
+            },
+            {
+                letter: "Ö",
+                question: "Mimari çizimlerdeki boyutların gerçek dünyadaki fiziksel boyutlara oranını ifade eden temel teknik kavram.",
+                answers: ["Ölçek"]
+            },
+            {
+                letter: "P",
+                question: "Bir yapıyı veya duvarı yatay yüklere ve devrilmeye karşı dışarıdan desteklemek amacıyla eğik olarak yerleştirilen taşıyıcı ayak.",
+                answers: ["Payanda", "Plan", "Pervaz"]
+            },
+            {
+                letter: "R",
+                question: "Tarihi veya mevcut bir yapının tüm boyutlarının yerinde ölçülerek plan, kesit ve görünüşlerinin yeniden çizilmesi belgesi.",
+                answers: ["Rölöve"]
+            },
+            {
+                letter: "S",
+                question: "Çatıların yağmur suyunu dış duvarlardan uzaklaştırmak için bina cephesinden dışarıya doğru taşan kenar bölümü.",
+                answers: ["Saçak", "Sütun"]
+            },
+            {
+                letter: "Ş",
+                question: "Eğimli çatılarda su yalıtımı ve kaplama amacıyla kullanılan, genellikle bitümlü malzemeden üretilen esnek çatı kaplama levhası.",
+                answers: ["Şıngıl", "Şantiye"]
+            },
+            {
+                letter: "T",
+                question: "Kemerin kendi ekseni boyunca uzatılmasıyla elde edilen, silindirik veya sivri kesitli yarım silindir biçimindeki tavan örtüsü.",
+                answers: ["Tonoz", "Temel", "Tavan"]
+            },
+            {
+                letter: "U",
+                question: "Geniş açıklıkları kolonsuz geçebilmek için çubukların düğüm noktalarında üç boyutlu olarak birleştirilmesiyle oluşturulan hafif çatı taşıyıcı sistemi.",
+                answers: ["Uzay kafes", "Uzay kafes sistem"]
+            },
+            {
+                letter: "Ü",
+                question: "Bir binanın temel seviyesinin üzerinde kalan ve zemin üstünde yükselen tüm taşıyıcı ve mimari bölümlerinin genel adı.",
+                answers: ["Üst yapı", "Üstyapı"]
+            },
+            {
+                letter: "V",
+                question: "Konutlarda genellikle giriş katında yer alan, üstü örtülü ve yanları açık veya sütunlu açık hava oturma alanı.",
+                answers: ["Veranda", "Vitrifiye"]
+            },
+            {
+                letter: "Y",
+                question: "Yapılarda ısı, su, ses veya yangın geçişini engellemek amacıyla uygulanan koruyucu katman ve işlemlerin genel adı.",
+                answers: ["Yalıtım"]
+            },
+            {
+                letter: "Z",
+                question: "Binanın doğrudan toprakla temas eden veya giriş kotunda bulunan en alt katı.",
+                answers: ["Zemin kat", "Zemin"]
+            }
+        ];
+
+        // Uygulama Durumu (State)
+        const state = {
+            selectedDuration: 240, // Varsayılan 240 saniye (0 = süresiz)
+            timeLeft: 240,
+            timerInterval: null,
+            currentIndex: 0,
+            round: 1,
+            isProcessing: false,
+            items: [] // { letter, question, answers, status: 'pending'|'correct'|'wrong'|'passed', userAnswer: '' }
+        };
+
+        // DOM Elemanları
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const endScreen = document.getElementById('end-screen');
+        const headerStats = document.getElementById('header-stats');
+        
+        const statCorrect = document.getElementById('stat-correct');
+        const statWrong = document.getElementById('stat-wrong');
+        const statTimer = document.getElementById('stat-timer');
+
+        const wheelWrapper = document.getElementById('wheel-wrapper');
+        const wheelContainer = document.getElementById('wheel-container');
+        const centerLetterBadge = document.getElementById('center-letter-badge');
+        const roundIndicator = document.getElementById('round-indicator');
+
+        const questionLetterTag = document.getElementById('question-letter-tag');
+        const questionProgress = document.getElementById('question-progress');
+        const questionText = document.getElementById('question-text');
+        const answerForm = document.getElementById('answer-form');
+        const answerInput = document.getElementById('answer-input');
+        const passBtn = document.getElementById('pass-btn');
+        const finishEarlyBtn = document.getElementById('finish-early-btn');
+
+        const feedbackBanner = document.getElementById('feedback-banner');
+        const feedbackText = document.getElementById('feedback-text');
+        const feedbackAnswer = document.getElementById('feedback-answer');
+
+        /**
+         * Türkçe karakter kurallarına tam uyumlu metin normalizasyonu
+         * 'İ' -> 'i', 'I' -> 'ı' dönüşümlerini hatasız yapar ve fazla boşlukları temizler.
+         */
+        function normalizeTurkish(str) {
+            if (!str) return "";
+            return str
+                .trim()
+                .replace(/\s+/g, ' ')
+                .toLocaleLowerCase('tr-TR');
+        }
+
+        /**
+         * Bildirim mesajı (Toast) gösterir
+         */
+        function showToast(msg) {
+            const toastBox = document.getElementById('toast-box');
+            const toastMessage = document.getElementById('toast-message');
+            toastMessage.textContent = msg;
+            toastBox.classList.remove('opacity-0', 'translate-y-3');
+            toastBox.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(window.toastTimeout);
+            window.toastTimeout = setTimeout(() => {
+                toastBox.classList.add('opacity-0', 'translate-y-3');
+                toastBox.classList.remove('opacity-100', 'translate-y-0');
+            }, 2800);
+        }
+
+        /**
+         * Panoya metin kopyalama (iFrame uyumlu execCommand + fallback)
+         */
+        function copyToClipboard(text, successMessage) {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMessage);
+            } catch (err) {
+                showToast("Kopyalama başarısız oldu, lütfen manuel kopyalayın.");
+            }
+            document.body.removeChild(textArea);
+        }
+
+        /**
+         * Süre seçimi butonlarını ayarlar
+         */
+        document.querySelectorAll('.duration-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.duration-btn').forEach(b => {
+                    b.classList.remove('border-2', 'border-sky-400', 'bg-sky-500/20', 'text-white', 'shadow-lg');
+                    b.classList.add('border', 'border-sky-500/30', 'bg-blueprint-950/60', 'text-slate-300');
+                });
+                btn.classList.remove('border', 'border-sky-500/30', 'bg-blueprint-950/60', 'text-slate-300');
+                btn.classList.add('border-2', 'border-sky-400', 'bg-sky-500/20', 'text-white', 'shadow-lg');
+                state.selectedDuration = parseInt(btn.dataset.time, 10);
+            });
+        });
+
+        /**
+         * Dairesel Harf Çarkını Oluşturur ve Konumlandırır
+         */
+        function renderWheel() {
+            wheelContainer.innerHTML = '';
+            const total = state.items.length;
+            const rect = wheelWrapper.getBoundingClientRect();
+            const size = rect.width || 360;
+            const center = size / 2;
+            const radius = center - (size < 360 ? 22 : 28);
+
+            state.items.forEach((item, index) => {
+                // Saat 12 yönünden (-90 derece) başlayarak saat yönünde dizilim
+                const angleDeg = (index * (360 / total)) - 90;
+                const angleRad = angleDeg * (Math.PI / 180);
+
+                const x = center + radius * Math.cos(angleRad);
+                const y = center + radius * Math.sin(angleRad);
+
+                const node = document.createElement('div');
+                node.id = `wheel-node-${index}`;
+                node.textContent = item.letter;
+                node.style.left = `${x}px`;
+                node.style.top = `${y}px`;
+                node.style.transform = 'translate(-50%, -50%)';
+
+                // Temel boyut ve stil sınıfları
+                let baseClasses = "letter-node absolute w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-bold text-xs sm:text-sm border shadow-md ";
+
+                if (item.status === 'correct') {
+                    baseClasses += "bg-emerald-500 border-emerald-300 text-white shadow-emerald-500/30";
+                } else if (item.status === 'wrong') {
+                    baseClasses += "bg-rose-600 border-rose-300 text-white shadow-rose-600/30";
+                } else if (item.status === 'passed') {
+                    baseClasses += "bg-amber-400 border-amber-200 text-slate-950 shadow-amber-400/30";
+                } else {
+                    baseClasses += "bg-blueprint-800 border-sky-400/40 text-sky-100";
+                }
+
+                if (index === state.currentIndex) {
+                    baseClasses += " letter-active !bg-sky-500 !text-white !border-white";
+                }
+
+                node.className = baseClasses;
+                wheelContainer.appendChild(node);
+            });
+        }
+
+        // Ekran boyutu değiştiğinde çarkı yeniden konumlandır
+        window.addEventListener('resize', () => {
+            if (!gameScreen.classList.contains('hidden')) {
+                renderWheel();
+            }
+        });
+
+        /**
+         * Oyunu Başlatır
+         */
+        function startGame() {
+            clearInterval(state.timerInterval);
+            state.items = QUESTIONS_DATA.map(q => ({
+                ...q,
+                status: 'pending',
+                userAnswer: ''
+            }));
+            state.currentIndex = 0;
+            state.round = 1;
+            state.isProcessing = false;
+            state.timeLeft = state.selectedDuration;
+
+            startScreen.classList.add('hidden');
+            endScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            headerStats.classList.remove('hidden');
+
+            feedbackBanner.classList.add('hidden');
+            updateStatsUI();
+            renderWheel();
+            loadCurrentQuestion();
+
+            if (state.selectedDuration > 0) {
+                statTimer.textContent = `${state.timeLeft} sn`;
+                state.timerInterval = setInterval(() => {
+                    state.timeLeft--;
+                    statTimer.textContent = `${state.timeLeft} sn`;
+                    if (state.timeLeft <= 30) {
+                        statTimer.classList.add('text-rose-400');
+                    } else {
+                        statTimer.classList.remove('text-rose-400');
+                    }
+                    if (state.timeLeft <= 0) {
+                        endGame("Süre Doldu!");
+                    }
+                }, 1000);
+            } else {
+                statTimer.textContent = "∞";
+                statTimer.classList.remove('text-rose-400');
+            }
+        }
+
+        /**
+         * Aktif Soruyu Ekrana Yükler
+         */
+        function loadCurrentQuestion() {
+            const currentItem = state.items[state.currentIndex];
+            if (!currentItem) return;
+
+            centerLetterBadge.textContent = currentItem.letter;
+            questionLetterTag.textContent = `"${currentItem.letter}" HARFİ İLE BAŞLAR`;
+            questionProgress.textContent = `Harf ${state.currentIndex + 1} / ${state.items.length}`;
+            questionText.textContent = currentItem.question;
+
+            const remainingCount = state.items.filter(i => i.status === 'pending' || i.status === 'passed').length;
+            roundIndicator.textContent = `${state.round}. Tur • Kalan: ${remainingCount}`;
+
+            answerInput.value = '';
+            answerInput.disabled = false;
+            answerInput.focus();
+            renderWheel();
+        }
+
+        /**
+         * Üst Skor Göstergelerini Günceller
+         */
+        function updateStatsUI() {
+            const correctCount = state.items.filter(i => i.status === 'correct').length;
+            const wrongCount = state.items.filter(i => i.status === 'wrong').length;
+            statCorrect.textContent = correctCount;
+            statWrong.textContent = wrongCount;
+        }
+
+        /**
+         * Sıradaki Çözülmemiş (pending veya passed) Harfi Bulur
+         */
+        function advanceToNextQuestion() {
+            const total = state.items.length;
+            const unresolvedCount = state.items.filter(i => i.status === 'pending' || i.status === 'passed').length;
+
+            if (unresolvedCount === 0) {
+                endGame("Tüm Harfler Tamamlandı!");
+                return;
+            }
+
+            // Mevcut indeksten ileriye doğru ilk çözülmemiş soruyu ara
+            let nextIdx = -1;
+            for (let i = state.currentIndex + 1; i < total; i++) {
+                if (state.items[i].status === 'pending' || state.items[i].status === 'passed') {
+                    nextIdx = i;
+                    break;
+                }
+            }
+
+            // Sona ulaşıldıysa başa dön (yeni tur)
+            if (nextIdx === -1) {
+                state.round++;
+                for (let i = 0; i <= state.currentIndex; i++) {
+                    if (state.items[i].status === 'pending' || state.items[i].status === 'passed') {
+                        nextIdx = i;
+                        break;
+                    }
+                }
+            }
+
+            state.currentIndex = nextIdx;
+            state.isProcessing = false;
+            feedbackBanner.classList.add('hidden');
+            loadCurrentQuestion();
+        }
+
+        /**
+         * Kullanıcının Cevabını Kontrol Eder
+         */
+        function handleAnswerSubmit(e) {
+            e.preventDefault();
+            if (state.isProcessing) return;
+
+            const rawInput = answerInput.value.trim();
+            if (!rawInput) {
+                // Boş gönderilirse kullanıcıyı uyar veya odakla
+                answerInput.focus();
+                return;
+            }
+
+            state.isProcessing = true;
+            answerInput.disabled = true;
+
+            const currentItem = state.items[state.currentIndex];
+            currentItem.userAnswer = rawInput;
+
+            const normalizedUser = normalizeTurkish(rawInput);
+            const isCorrect = currentItem.answers.some(ans => normalizeTurkish(ans) === normalizedUser);
+
+            feedbackBanner.classList.remove('hidden', 'bg-emerald-500/15', 'border-emerald-500/40', 'text-emerald-300', 'bg-rose-500/15', 'border-rose-500/40', 'text-rose-300');
+
+            if (isCorrect) {
+                currentItem.status = 'correct';
+                feedbackBanner.classList.add('bg-emerald-500/15', 'border-emerald-500/40', 'text-emerald-300');
+                feedbackText.textContent = "✓ Doğru Cevap!";
+                feedbackAnswer.textContent = currentItem.answers[0];
+            } else {
+                currentItem.status = 'wrong';
+                feedbackBanner.classList.add('bg-rose-500/15', 'border-rose-500/40', 'text-rose-300');
+                feedbackText.textContent = "✕ Yanlış! Doğrusu:";
+                feedbackAnswer.textContent = currentItem.answers[0];
+            }
+
+            updateStatsUI();
+            renderWheel();
+
+            setTimeout(() => {
+                advanceToNextQuestion();
+            }, 950);
+        }
+
+        /**
+         * Soruyu Pas Geçer
+         */
+        function handlePass() {
+            if (state.isProcessing) return;
+            state.isProcessing = true;
+
+            const currentItem = state.items[state.currentIndex];
+            currentItem.status = 'passed';
+            renderWheel();
+
+            setTimeout(() => {
+                advanceToNextQuestion();
+            }, 220);
+        }
+
+        /**
+         * Oyunu Bitirir ve Sonuç Ekranını Gösterir
+         */
+        function endGame(reasonTitle = "Yarışma Tamamlandı") {
+            clearInterval(state.timerInterval);
+            gameScreen.classList.add('hidden');
+            headerStats.classList.add('hidden');
+            endScreen.classList.remove('hidden');
+
+            document.getElementById('end-badge').textContent = reasonTitle.toUpperCase();
+
+            const correctCount = state.items.filter(i => i.status === 'correct').length;
+            const wrongCount = state.items.filter(i => i.status === 'wrong').length;
+            const unansweredCount = state.items.filter(i => i.status === 'pending' || i.status === 'passed').length;
+
+            document.getElementById('final-correct').textContent = correctCount;
+            document.getElementById('final-wrong').textContent = wrongCount;
+            document.getElementById('final-unanswered').textContent = unansweredCount;
+            document.getElementById('final-time').textContent = state.selectedDuration > 0 ? `${Math.max(0, state.timeLeft)} sn` : "Süresiz";
+
+            // Karşılaştırmalı listeyi oluştur
+            const resultsList = document.getElementById('results-list');
+            resultsList.innerHTML = '';
+
+            state.items.forEach(item => {
+                const row = document.createElement('div');
+                let statusBadge = '';
+                let borderClass = 'border-slate-700/60 bg-blueprint-950/60';
+
+                if (item.status === 'correct') {
+                    borderClass = 'border-emerald-500/30 bg-emerald-950/20';
+                    statusBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/20 text-emerald-300">DOĞRU</span>`;
+                } else if (item.status === 'wrong') {
+                    borderClass = 'border-rose-500/30 bg-rose-950/20';
+                    statusBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-500/20 text-rose-300">YANLIŞ</span>`;
+                } else {
+                    borderClass = 'border-amber-500/30 bg-amber-950/15';
+                    statusBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/20 text-amber-300">PAS / BOŞ</span>`;
+                }
+
+                const userAnswerHtml = item.userAnswer 
+                    ? `<span class="text-slate-300">Senin cevabın: <strong class="${item.status === 'correct' ? 'text-emerald-300' : 'text-rose-300'}">${item.userAnswer}</strong></span>` 
+                    : `<span class="text-slate-500 italic">Cevap verilmedi</span>`;
+
+                row.className = `p-3.5 rounded-2xl border ${borderClass} flex flex-col sm:flex-row sm:items-center justify-between gap-3`;
+                row.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-300 font-bold flex items-center justify-center shrink-0 mt-0.5">
+                            ${item.letter}
+                        </div>
+                        <div>
+                            <p class="text-xs sm:text-sm text-slate-200 leading-snug mb-1">${item.question}</p>
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                                <span class="text-sky-300">Doğru Cevap: <strong>${item.answers[0]}</strong></span>
+                                ${userAnswerHtml}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="self-end sm:self-center shrink-0">
+                        ${statusBadge}
+                    </div>
+                `;
+                resultsList.appendChild(row);
+            });
+        }
+
+        // Olay Dinleyicileri (Event Listeners)
+        document.getElementById('start-game-btn').addEventListener('click', startGame);
+        answerForm.addEventListener('submit', handleAnswerSubmit);
+        passBtn.addEventListener('click', handlePass);
+        finishEarlyBtn.addEventListener('click', () => endGame("Yarışma Sonlandırıldı"));
+        document.getElementById('restart-btn').addEventListener('click', () => {
+            endScreen.classList.add('hidden');
+            startScreen.classList.remove('hidden');
+        });
+
+        // Başlangıç ekranından link paylaşma
+        document.getElementById('share-link-btn').addEventListener('click', () => {
+            const shareText = `🏛️ Mimari Passaparola! A'dan Z'ye 28 mimari terimi bakalım kaç saniyede bileceksin? Hemen oyna:\n${window.location.href}`;
+            copyToClipboard(shareText, "Davet mesajı ve sayfa bağlantısı kopyalandı!");
+        });
+
+        // Sonuç ekranından skor ve link kopyalama
+        document.getElementById('copy-result-btn').addEventListener('click', () => {
+            const correctCount = state.items.filter(i => i.status === 'correct').length;
+            const wrongCount = state.items.filter(i => i.status === 'wrong').length;
+            const unansweredCount = state.items.filter(i => i.status === 'pending' || i.status === 'passed').length;
+            const timeText = state.selectedDuration > 0 ? `${Math.max(0, state.timeLeft)} sn kaldı` : "Süresiz mod";
+
+            const resultText = `🏛️ *MİMARİ PASSAPAROLA SONUCUM*\n✅ Doğru: ${correctCount} / 28\n❌ Yanlış: ${wrongCount}\n🟡 Pas/Boş: ${unansweredCount}\n⏱️ Süre: ${timeText}\n\nSen de mimari bilgini test et:\n${window.location.href}`;
+            copyToClipboard(resultText, "Skorun ve oyun bağlantısı panoya kopyalandı!");
+        });
+    </script>
+</body>
+</html>
